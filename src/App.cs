@@ -33,7 +33,7 @@ public class App {
         Set = Settings.Load(Shell.SettingsDir);
         Odo.Miles = Set.Miles; Odo.Metres = Set.Metres;
         DateTime now = Now(); Started = lastTick = lastRetry = lastSave = LastMove = now; lastTip = lastFull = DateTime.MinValue;
-        wasBooted = Reg.Booted;
+        wasBooted = Reg.Booted; quietMiles = Set.Miles;
         BuildMenu();
         return true;
     }
@@ -61,6 +61,9 @@ public class App {
 
         // Quiet hours: the odometer keeps counting, but nobody is inspected, booted or ticketed, and nothing is announced.
         bool hush = Hushed(now);
+        // The grace period does not run down during quiet hours: miles driven then are added to it.
+        if (hush && Reg.State == State.Grace && Miles > quietMiles) { Reg.GraceEnds += Miles - quietMiles; Reg.GraceVisitAt += Miles - quietMiles; }
+        quietMiles = Miles;
         if (hush && Reg.Booted) Reg.LastTicket = now;   // the next citation is a full two minutes after quiet, never at once
         Change c = Reg.Update(Miles, now, (now - LastMove).TotalSeconds, full || hush);
         if (hush) c &= ~(Change.Lapsed | Change.GraceVisit);
@@ -83,7 +86,7 @@ public class App {
 
     // The Department of Quiet Hours: asked at most once a second; quiet lasts 2 minutes past what it says.
     public const double QuietGrace = 120;
-    public bool QuietNow; DateTime quietChecked, quietEnded;
+    public bool QuietNow; DateTime quietChecked, quietEnded; double quietMiles;
     public bool Hushed(DateTime now) {
         if ((now - quietChecked).TotalSeconds >= 1 || now < quietChecked) {
             quietChecked = now; bool q = false;

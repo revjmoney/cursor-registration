@@ -299,15 +299,18 @@ static class Tests {
         r.Wiggle(10); Ok(r.A.Dmv != null, "then the visit");
         r.Run(1.1, 0.1); r.Click("leave");
 
-        // Lapsed during quiet: no notice, no boot however long it is parked.
+        // In grace during quiet: the grace miles do not run down, so it cannot lapse, and nothing is said.
         r.S.Quiet = true; r.Run(1.5, 0.5);   // quiet is noticed within a second
-        r.A.Odo.Miles = r.A.Miles + 60; string last = r.A.LastNotice;
-        r.Wiggle(1); r.Run(20 * 60, 1);
-        Ok(r.A.Reg.State == State.Lapsed && r.A.LastNotice == last, "quiet: lapsed silently (" + r.A.Reg.State + ", " + r.A.LastNotice + " vs " + last + ")");
+        double left = r.A.Reg.GraceEnds - r.A.Miles; string last = r.A.LastNotice;
+        r.A.Odo.Miles = r.A.Miles + 60; r.Wiggle(1); r.Run(20 * 60, 1);
+        Ok(r.A.Reg.State == State.Grace && r.A.LastNotice == last, "quiet: 60 miles in grace, still in grace, nothing said (" + r.A.Reg.State + ")");
+        Ok(Math.Abs(r.A.Reg.GraceEnds - r.A.Miles - left) < 0.01, "quiet: grace miles left unchanged (" + (r.A.Reg.GraceEnds - r.A.Miles) + " vs " + left + ")");
         Ok(!r.A.Reg.Booted && r.A.Boot == null, "quiet: parked 20 minutes, no boot");
-        r.S.Quiet = false; r.Run(App.QuietGrace - 5, 1);
-        Ok(!r.A.Reg.Booted, "no boot in the first 2 minutes after quiet");
-        r.Run(10, 1); Ok(r.A.Reg.Booted && r.A.Boot != null && r.A.Reg.Tickets == 1, "then booted, one ticket");
+        r.S.Quiet = false; r.Run(App.QuietGrace + 5, 1);
+        r.A.Odo.Miles = r.A.Reg.GraceEnds + 1; r.Wiggle(1);
+        Ok(r.A.Reg.State == State.Lapsed && r.A.LastNotice.Contains("expired"), "after quiet the grace runs out as normal, with its notice");
+        r.Run(119, 1); Ok(!r.A.Reg.Booted, "parked 119 s: no boot");
+        r.Run(2, 1); Ok(r.A.Reg.Booted && r.A.Boot != null && r.A.Reg.Tickets == 1, "then booted, one ticket");
 
         // Booted, then quiet: the boot is put away, no citations, and back after.
         r.S.Quiet = true; r.Run(2, 1);
