@@ -43,6 +43,7 @@ Then run `CursorRegistration.exe`. It waits in the tray. The DMV will not interr
 - **It reads your monitors' physical size** (from what the monitor reports to Windows) to turn pixels into distance.
 - **The DMV window never takes the keyboard.** Whatever you were typing keeps going where it was. Everything at the DMV is done with the pointer.
 - **Timing:** nothing interrupts while a full-screen game or video is in front, while you are away from the PC, while a mouse button is held, or in the first five minutes. Boots and citations are also held while a full-screen program is in front.
+- **Quiet hours:** honors the [Department of Quiet Hours](https://github.com/revjmoney/office-of-useless-software/blob/main/docs/quiet-protocol.md) (Office No. 7). While it says Motor Pointers is quiet, and for two minutes after, the odometer keeps counting but there are no visits, no notices, no boots and no citations; a boot you already have is put away and comes back afterwards, still owed. Anything you pick from the tray still happens. Without Quiet Hours nothing changes.
 - **Sounds** are made by the program itself (a chime, a stamp, a camera flash, a clunk). **Mute** is in the tray menu.
 - **No network, no telemetry, no autostart, no installer, no admin rights.**
 - **Saved data:** `%LOCALAPPDATA%\CursorRegistration\settings.txt` holds the severity, mute, the odometer (miles, real metres and active time), the registration state, citations, the license number and the time of the last visit. Nothing else is written. Your signature is kept in memory only.

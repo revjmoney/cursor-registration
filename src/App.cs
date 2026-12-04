@@ -59,22 +59,39 @@ public class App {
 
         if (Dmv != null) StepVisit(now);
 
-        Change c = Reg.Update(Miles, now, (now - LastMove).TotalSeconds, full);
+        // Quiet hours: the odometer keeps counting, but nobody is inspected, booted or ticketed, and nothing is announced.
+        bool hush = Hushed(now);
+        if (hush && Reg.Booted) Reg.LastTicket = now;   // the next citation is a full two minutes after quiet, never at once
+        Change c = Reg.Update(Miles, now, (now - LastMove).TotalSeconds, full || hush);
+        if (hush) c &= ~(Change.Lapsed | Change.GraceVisit);
         if ((c & Change.Lapsed) != 0) { Notice(Dept, "Your pointer's registration has expired. Do not park it.", 8); Set.Save(); }
         if ((c & Change.Booted) != 0) { Play("clunk"); Notice("Parking Enforcement", "Citation No. " + (Reg.License * 1000 + 412).ToString("00000") + ". Pointer parked in a no-parking zone with expired registration. Fine: " + Reg.Fine + " px. The ticket is under your wiper. You cannot reach it from inside the vehicle. Pay at the DMV (tray menu).", 12); Set.Save(); }
         if ((c & Change.GraceVisit) != 0 && !graceWarned) { graceWarned = true; Notice(Dept, "Reminder: your pointer's registration expires at " + Reg.GraceEnds.ToString("0") + " mi. Please come in.", 8); }
         if (Reg.State != State.Grace) graceWarned = false;
         if ((c & Change.Ticket) != 0 && (c & Change.Booted) == 0) { Notice("Parking Enforcement", "Another citation. Still parked. Fine now " + Reg.Fine + " px.", 8); Set.Save(); }
 
-        if (Dmv == null && have && MayInterrupt(now)) {
+        if (Dmv == null && have && !hush && MayInterrupt(now)) {
             bool due = Reg.State == State.Due, graceVisit = Reg.State == State.Grace && !Reg.GraceOffered && Miles >= Reg.GraceVisitAt;
             if ((due || graceVisit) && Reg.GapOk(now, Set.Severity)) OpenVisit(false);
         }
 
-        UpdateBoot(now, have, p, mons);
+        UpdateBoot(now, have && !(hush && now >= DemoBootUntil), p, mons);   // a boot is put away during quiet hours (a demonstration you asked for still shows)
         if (Reg.Booted != wasBooted) { wasBooted = Reg.Booted; SetTray(); }
         if ((now - lastSave).TotalSeconds >= 60) { lastSave = now; Save(); }
         if ((now - lastTip).TotalSeconds >= 1) { lastTip = now; string t = Tip(); if (t != tip) { tip = t; Shell.SetTip(t); } }
+    }
+
+    // The Department of Quiet Hours: asked at most once a second; quiet lasts 2 minutes past what it says.
+    public const double QuietGrace = 120;
+    public bool QuietNow; DateTime quietChecked, quietEnded;
+    public bool Hushed(DateTime now) {
+        if ((now - quietChecked).TotalSeconds >= 1 || now < quietChecked) {
+            quietChecked = now; bool q = false;
+            try { q = Shell.OfficeQuiet(); } catch (Exception) { }
+            if (QuietNow && !q) quietEnded = now;
+            QuietNow = q;
+        }
+        return QuietNow || (now - quietEnded).TotalSeconds < QuietGrace && now >= quietEnded;
     }
 
     public bool MayInterrupt(DateTime now) {

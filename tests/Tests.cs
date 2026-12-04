@@ -8,7 +8,8 @@ using System.Windows.Forms;
 // A pretend PC: Rev's two monitors, a pointer we move by hand, and every window kept far off-screen.
 class FakeShell : IShell {
     public List<Monitor> Mons = new List<Monitor> { new Monitor(new Rectangle(0, 0, 1920, 1080), 1.25f), new Monitor(new Rectangle(-1360, 0, 1360, 768), 1f) };
-    public bool QuitFree = true, OfficeHeld, Disposed, Full, Buttons, CursorOk = true;
+    public bool QuitFree = true, OfficeHeld, Disposed, Full, Buttons, CursorOk = true, Quiet; public int QuietChecks;
+    public bool OfficeQuiet() { QuietChecks++; return Quiet; }
     public int QuitHeld, Broadcasts, Plays, Held, Tips; public string Dir; public ContextMenuStrip Menu; public Action Dbl;
     public Point Cur = new Point(500, 400);
     public List<Monitor> Monitors() { return new List<Monitor>(Mons); }
@@ -286,6 +287,40 @@ static class Tests {
         Rig q = new Rig().Go(); q.A.Quit(); q.A.Quit(); Ok(q.S.Broadcasts == 1, "quit twice broadcasts once"); q.Gone("tray quit");
     }
 
+    // The Department of Quiet Hours (Office No. 7).
+    static void QuietTests() {
+        Rig r = new Rig().Go(); r.A.Set.Severity = Severity.Hostile; r.PastStartup();
+        r.S.Quiet = true; int checks = r.S.QuietChecks;
+        r.A.Odo.Miles = 499.99; r.Wiggle(300);
+        Ok(r.A.Reg.State == State.Due && r.A.Dmv == null, "quiet: due, miles count, but no visit");
+        Ok(r.S.QuietChecks - checks <= 310, "asks about once a second (" + (r.S.QuietChecks - checks) + ")");
+        r.S.Quiet = false; r.Wiggle(App.QuietGrace - 5);
+        Ok(r.A.Dmv == null, "no visit in the first 2 minutes after quiet");
+        r.Wiggle(10); Ok(r.A.Dmv != null, "then the visit");
+        r.Run(1.1, 0.1); r.Click("leave");
+
+        // Lapsed during quiet: no notice, no boot however long it is parked.
+        r.S.Quiet = true; r.Run(1.5, 0.5);   // quiet is noticed within a second
+        r.A.Odo.Miles = r.A.Miles + 60; string last = r.A.LastNotice;
+        r.Wiggle(1); r.Run(20 * 60, 1);
+        Ok(r.A.Reg.State == State.Lapsed && r.A.LastNotice == last, "quiet: lapsed silently (" + r.A.Reg.State + ", " + r.A.LastNotice + " vs " + last + ")");
+        Ok(!r.A.Reg.Booted && r.A.Boot == null, "quiet: parked 20 minutes, no boot");
+        r.S.Quiet = false; r.Run(App.QuietGrace - 5, 1);
+        Ok(!r.A.Reg.Booted, "no boot in the first 2 minutes after quiet");
+        r.Run(10, 1); Ok(r.A.Reg.Booted && r.A.Boot != null && r.A.Reg.Tickets == 1, "then booted, one ticket");
+
+        // Booted, then quiet: the boot is put away, no citations, and back after.
+        r.S.Quiet = true; r.Run(2, 1);
+        Ok(r.A.Boot == null && r.A.Reg.Booted, "quiet: the boot is put away (still owed)");
+        r.Run(30 * 60, 1); Ok(r.A.Reg.Tickets == 1, "quiet: no citations while parked");
+        r.A.RunBootDemo(); r.Run(1, 0.5); Ok(r.A.Boot != null, "quiet: a boot demonstration you ask for still shows");
+        r.Run(25, 1); Ok(r.A.Boot == null, "demonstration over, put away again");
+        r.S.Quiet = false; r.Run(App.QuietGrace - 5, 1); Ok(r.A.Boot == null, "still away for 2 minutes");
+        r.Run(10, 1); Ok(r.A.Boot != null && r.A.Reg.Tickets == 1, "boot back, no citation at once");
+        r.Run(Scale.ParkSeconds + 5, 1); Ok(r.A.Reg.Tickets == 2, "citations resume after a full 2 minutes");
+        r.A.Quit(); r.Gone("quiet");
+    }
+
     static void FlowTests() {
         Rig r = new Rig().Go(); r.A.Set.Severity = Severity.Hostile;
         Ok(r.S.Menu != null && r.S.Menu.Items.Count >= 8, "tray menu");
@@ -379,7 +414,7 @@ static class Tests {
         root = Path.Combine(Path.GetTempPath(), "cursorreg_tests_" + System.Diagnostics.Process.GetCurrentProcess().Id);
         try {
             FineTests(); OdometerTests(); RegistrationTests(); SettingsTests(); QuestionTests(); StyleTests();
-            VisitTests(); PictureTests(); QuitTests(); FlowTests(); DemoTests(); PanicTests();
+            VisitTests(); PictureTests(); QuitTests(); FlowTests(); DemoTests(); PanicTests(); QuietTests();
         } catch (Exception e) { fails++; Console.WriteLine("CRASH " + e); }
         try { Directory.Delete(root, true); } catch (Exception) { }
         Console.WriteLine(passes + " passed, " + fails + " failed");
