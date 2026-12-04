@@ -94,7 +94,8 @@ public class App {
             if (QuietNow && !q) quietEnded = now;
             QuietNow = q;
         }
-        return QuietNow || (now - quietEnded).TotalSeconds < QuietGrace && now >= quietEnded;
+        if (now < quietEnded) quietEnded = now;   // the clock went back: the grace starts again, never ends early
+        return QuietNow || (now - quietEnded).TotalSeconds < QuietGrace;
     }
 
     public bool MayInterrupt(DateTime now) {
