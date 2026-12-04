@@ -33,6 +33,14 @@ class FakeShell : IShell {
 }
 
 static class Tests {
+    static bool SamePixels(Icon a, Icon b) {
+        using (Bitmap x = a.ToBitmap()) using (Bitmap y = b.ToBitmap()) {
+            if (x.Size != y.Size) return false;
+            for (int i = 0; i < x.Width; i++) for (int j = 0; j < x.Height; j++) if (x.GetPixel(i, j) != y.GetPixel(i, j)) return false;
+            return true;
+        }
+    }
+
     static int passes, fails, dirs; static DateTime clock = new DateTime(2026, 12, 4, 9, 0, 0); static string root, srcDir;
     static void Ok(bool b, string what) { if (b) passes++; else { fails++; Console.WriteLine("FAIL " + what); } }
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
@@ -247,7 +255,7 @@ static class Tests {
         using (Bitmap b = Pictures.Boot(3, 160, 1.25f, -1)) Ok(b.Width == 140 && b.GetPixel(b.Width - 1, b.Height - 1).A == 0, "boot has a see-through background");
         using (Bitmap b = Pictures.Notice("Title", "A rather long body of text that wraps several times so that the notice grows in height accordingly, as notices do.", 1.25f)) Ok(b.Height > 80, "notice grows with text");
         using (Bitmap b = Pictures.License(12, 1120, null, 1f)) Ok(b.Width == 404, "license card");
-        Icon i1 = Pictures.TrayIcon(false), i2 = Pictures.TrayIcon(true); Ok(i1.Width == 32 && i2.Width == 32, "tray icons");
+        Icon i1 = Pictures.TrayIcon(false), i2 = Pictures.TrayIcon(true); Ok(i1.Width == System.Math.Max(16, System.Windows.Forms.SystemInformation.SmallIconSize.Width) && i2.Width == i1.Width && !SamePixels(i1, i2), "tray icons: tray size, booted looks different");
     }
 
     static void QuestionTests() {

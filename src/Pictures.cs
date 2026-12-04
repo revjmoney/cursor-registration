@@ -334,18 +334,8 @@ public static class Pictures {
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    // Booted: a yellow wheel clamp in the corner.
     public static Icon TrayIcon(bool booted) {
-        using (Bitmap b = new Bitmap(32, 32, PixelFormat.Format32bppArgb)) {
-            using (Graphics g = Graphics.FromImage(b)) {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (SolidBrush plate = new SolidBrush(booted ? Yellow : Color.White)) g.FillRectangle(plate, 1, 6, 30, 20);
-                using (Pen e = new Pen(Navy, 2)) g.DrawRectangle(e, 1, 6, 29, 19);
-                DrawArrow(g, 10, 7, 1.0f, false);
-                if (booted) using (SolidBrush r = new SolidBrush(Red)) g.FillEllipse(r, 20, 16, 10, 10);
-            }
-            IntPtr h = b.GetHicon();
-            try { using (Icon tmp = Icon.FromHandle(h)) return (Icon)tmp.Clone(); }
-            finally { DestroyIcon(h); }
-        }
+        return OfficeIcon.Tray(false, booted ? (Action<Graphics, int>)delegate(Graphics g, int n) { OfficeIcon.Dot(g, n, Yellow, true, false); g.FillRectangle(Brushes.Black, n - n / 4 - 1, n / 4 - 1, 2, 2); } : null);
     }
 }
